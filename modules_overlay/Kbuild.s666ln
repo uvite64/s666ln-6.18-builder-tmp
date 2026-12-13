@@ -1,0 +1,495 @@
+# SPDX-License-Identifier: GPL-2.0
+# Minimal out-of-tree recovery modules Kbuild for itel RS4 (S666LN, MT6789)
+# Target milestone: Android 17 / Linux 6.18 booting into OrangeFox Recovery
+
+DM ?= $(src)
+KS ?= $(srctree)
+
+ccflags-y += -idirafter $(KS)/drivers/pinctrl \
+             -I$(DM)/include -I$(DM)/drivers/clk/mediatek -I$(DM)/drivers/pinctrl/mediatek \
+             -I$(DM)/drivers/soc/mediatek -I$(DM)/drivers/misc/mediatek/include \
+             -I$(DM)/drivers/misc/mediatek/include/mt-plat \
+             -I$(DM)/drivers/misc/mediatek/include/spm \
+             -I$(DM)/drivers/misc/mediatek/usb/usb20 \
+             -I$(DM)/drivers/misc/mediatek/usb/usb20/musb_main \
+             -I$(KS)/drivers/usb/core -I$(KS)/drivers/usb/gadget \
+             -I$(KS)/drivers/usb/gadget/function \
+             -I$(DM)/drivers/ufs -I$(DM)/drivers/ufs/vendor \
+             -I$(KS)/drivers/ufs -I$(KS)/drivers/ufs/core -I$(KS)/drivers/ufs/host \
+             -I$(KS)/drivers/mmc/host \
+             -I$(KS)/drivers/regulator \
+             -DCONFIG_DEVICE_MODULES_EINT_MTK=1 \
+             -DCONFIG_DEVICE_MODULES_PHY_MTK_TPHY=1 \
+             -DCONFIG_MTK_MUSB_QMU_SUPPORT=1 \
+             -DCONFIG_MTK_MUSB_DUAL_ROLE=1 \
+             -DCONFIG_USB_MTK_HDRC=1 \
+             -DCONFIG_USB_MTK_OTG=1 \
+             -DCONFIG_MTK_MUSB_DRV_36BIT=1 \
+             -DCONFIG_MTK_MUSB_QMU_PURE_ZLP_SUPPORT=1 \
+             -DCONFIG_MTK_CMDQ_MBOX_EXT=1 \
+             -DCONFIG_DEVICE_MODULES_MTK_SMI=1 \
+             -DCONFIG_DEVICE_MODULES_MTK_IOMMU=1 \
+             -DCONFIG_MTK_DVFSRC=1 \
+             -Wno-unused-function -Wno-unused-variable -Wno-implicit-fallthrough
+
+subdir-ccflags-y := $(ccflags-y)
+NOSTDINC_FLAGS += -I$(DM)/include -I$(KS)/drivers/pinctrl
+
+# ---------------------------------------------------------------------------
+# Layer 1: SoC Bringup (Stubs, NVMEM, Watchdog, Pinctrl, Clocks, SCPSYS, Buses)
+# ---------------------------------------------------------------------------
+obj-m += mtk-dbg-stubs.o
+mtk-dbg-stubs-y := s666ln_mtk_dbg_stubs.o
+
+obj-m += mtk-devinfo.o
+mtk-devinfo-y := drivers/nvmem/mtk-devinfo.o
+
+obj-m += mtk_wdt.o
+mtk_wdt-y := drivers/watchdog/mtk_wdt.o
+
+obj-m += pinctrl-mtk-v2.o
+pinctrl-mtk-v2-y := drivers/pinctrl/mediatek/mtk-eint.o \
+                    drivers/pinctrl/mediatek/pinctrl-mtk-common-v2.o \
+                    drivers/pinctrl/mediatek/pinctrl-paris.o
+
+obj-m += pinctrl-mt6789.o
+pinctrl-mt6789-y := drivers/pinctrl/mediatek/pinctrl-mt6789.o
+
+obj-m += clk-common.o
+clk-common-y := drivers/clk/mediatek/clk-mtk.o \
+                drivers/clk/mediatek/clk-pll.o \
+                drivers/clk/mediatek/clk-gate.o \
+                drivers/clk/mediatek/clk-mux.o \
+                drivers/clk/mediatek/clkchk.o \
+                drivers/clk/mediatek/clk-fmeter.o \
+                drivers/clk/mediatek/mtk-pd-chk.o
+
+obj-m += clk-mt6789.o
+clk-mt6789-y := drivers/clk/mediatek/clk-mt6789.o
+
+obj-m += clk-fmeter-mt6789.o
+clk-fmeter-mt6789-y := drivers/clk/mediatek/clk-fmeter-mt6789.o
+
+obj-m += clk-mt6789-bus.o
+clk-mt6789-bus-y := drivers/clk/mediatek/clk-mt6789-bus.o
+
+obj-m += clk-mt6789-i2c.o
+clk-mt6789-i2c-y := drivers/clk/mediatek/clk-mt6789-i2c.o
+
+obj-m += clk-mt6789-impen.o
+clk-mt6789-impen-y := drivers/clk/mediatek/clk-mt6789-impen.o
+
+obj-m += clk-mt6789-mmsys.o
+clk-mt6789-mmsys-y := drivers/clk/mediatek/clk-mt6789-mmsys.o
+
+obj-m += clk-mt6789-disp_dsc.o
+clk-mt6789-disp_dsc-y := drivers/clk/mediatek/clk-mt6789-disp_dsc.o
+
+obj-m += mtk-scpsys.o
+mtk-scpsys-y := drivers/soc/mediatek/mtk-scpsys.o
+
+obj-m += mtk-scpsys-mt6789.o
+mtk-scpsys-mt6789-y := drivers/soc/mediatek/mtk-scpsys-mt6789.o
+
+obj-m += i2c-mt65xx.o
+i2c-mt65xx-y := drivers/i2c/busses/i2c-mt65xx.o
+
+obj-m += spi-mt65xx.o
+spi-mt65xx-y := drivers/spi/spi-mt65xx.o
+
+# ---------------------------------------------------------------------------
+# Layer 2: PMIC (MT6366/MT6358), Regulators, Keys, RTC, DVFSRC
+# ---------------------------------------------------------------------------
+obj-m += mtk-pmic-wrap.o
+mtk-pmic-wrap-y := drivers/soc/mediatek/mtk-pmic-wrap.o
+
+obj-m += mt6397.o
+mt6397-y := drivers/mfd/mt6397-core.o \
+            drivers/mfd/mt6397-irq.o \
+            drivers/mfd/mt6358-irq.o
+
+obj-m += mt6358-regulator.o
+mt6358-regulator-y := drivers/regulator/mt6358-regulator.o
+
+obj-m += mtk-pmic-keys.o
+mtk-pmic-keys-y := drivers/input/keyboard/mtk-pmic-keys.o
+
+obj-m += mtk-kpd.o
+mtk-kpd-y := drivers/input/keyboard/mtk-kpd.o
+
+obj-m += rtc-mt6397.o
+rtc-mt6397-y := drivers/rtc/rtc-mt6397.o
+
+obj-m += mtk-dvfsrc.o
+mtk-dvfsrc-y := drivers/soc/mediatek/mtk-dvfsrc.o
+
+obj-m += mtk-dvfsrc-regulator.o
+mtk-dvfsrc-regulator-y := drivers/regulator/mtk-dvfsrc-regulator.o
+
+# ---------------------------------------------------------------------------
+# Layer 3: Storage (UFS 2.2 + eMMC/microSD) & Trustonic TEE (/data FBE)
+# ---------------------------------------------------------------------------
+obj-m += phy-mtk-ufs.o
+phy-mtk-ufs-y := drivers/phy/mediatek/phy-mtk-ufs.o
+
+obj-m += ufs-mediatek-mod.o
+ufs-mediatek-mod-y := \
+    drivers/ufs/ufs-mediatek.o \
+    drivers/ufs/ufs-mediatek-sysfs.o \
+    drivers/ufs/ufs-mediatek-mimic.o \
+    drivers/ufs/ufs-mediatek-mbrain.o
+
+obj-m += mtk-sd.o
+mtk-sd-y := drivers/mmc/host/mtk-sd.o
+
+ccflags-y += -DNDEBUG -I$(DM)/drivers/tee/gud/510/MobiCoreDriver \
+             -I$(DM)/drivers/tee/gud/510/MobiCoreDriver/public \
+             -DCONFIG_TRUSTONIC_TEE_SUPPORT=1 -DCONFIG_TRUSTONIC_TEE_VERSION=\"510\"
+CFLAGS_drivers/tee/gud/510/MobiCoreDriver/nq.o := -fno-sanitize=bounds
+CFLAGS_drivers/tee/gud/510/MobiCoreDriver/mcp.o := -fno-sanitize=bounds
+CFLAGS_drivers/tee/gud/510/MobiCoreDriver/session.o := -fno-sanitize=bounds
+CFLAGS_drivers/tee/gud/510/MobiCoreDriver/user.o := -fno-sanitize=bounds
+CFLAGS_drivers/tee/gud/510/MobiCoreDriver/admin.o := -fno-sanitize=bounds
+CFLAGS_drivers/tee/gud/510/MobiCoreDriver/client.o := -fno-sanitize=bounds
+obj-m += mcDrvModule.o
+mcDrvModule-y := \
+    drivers/tee/gud/510/MobiCoreDriver/admin.o \
+    drivers/tee/gud/510/MobiCoreDriver/client.o \
+    drivers/tee/gud/510/MobiCoreDriver/clientlib.o \
+    drivers/tee/gud/510/MobiCoreDriver/clock.o \
+    drivers/tee/gud/510/MobiCoreDriver/fastcall.o \
+    drivers/tee/gud/510/MobiCoreDriver/iwp.o \
+    drivers/tee/gud/510/MobiCoreDriver/logging.o \
+    drivers/tee/gud/510/MobiCoreDriver/main.o \
+    drivers/tee/gud/510/MobiCoreDriver/mcp.o \
+    drivers/tee/gud/510/MobiCoreDriver/mmu.o \
+    drivers/tee/gud/510/MobiCoreDriver/nq.o \
+    drivers/tee/gud/510/MobiCoreDriver/protocol.o \
+    drivers/tee/gud/510/MobiCoreDriver/protocol_be.o \
+    drivers/tee/gud/510/MobiCoreDriver/protocol_fe.o \
+    drivers/tee/gud/510/MobiCoreDriver/session.o \
+    drivers/tee/gud/510/MobiCoreDriver/teeclientapi.o \
+    drivers/tee/gud/510/MobiCoreDriver/user.o \
+    drivers/tee/gud/510/MobiCoreDriver/vlx_be.o \
+    drivers/tee/gud/510/MobiCoreDriver/vlx_common.o \
+    drivers/tee/gud/510/MobiCoreDriver/vlx_fe.o \
+    drivers/tee/gud/510/MobiCoreDriver/xen_be.o \
+    drivers/tee/gud/510/MobiCoreDriver/xen_common.o \
+    drivers/tee/gud/510/MobiCoreDriver/xen_fe.o
+
+# ---------------------------------------------------------------------------
+# Layer 4: USB / Type-C / Charger / Extcon / MUSB (ADB & Fastbootd)
+# ---------------------------------------------------------------------------
+obj-m += phy-mtk-tphy.o
+phy-mtk-tphy-y := drivers/phy/mediatek/phy-mtk-tphy.o
+
+ccflags-y += -I$(DM)/drivers/power/supply \
+             -I$(DM)/drivers/power/supply/ufcs \
+             -I$(DM)/drivers/misc/mediatek/typec/tcpc \
+             -I$(DM)/drivers/misc/mediatek/typec/tcpc/inc \
+             -I$(DM)/drivers/mfd \
+             -DCONFIG_RT_REGMAP=1 \
+             -DCONFIG_USB_POWER_DELIVERY=1 \
+             -DCONFIG_TCPC_CLASS=1
+
+obj-m += charger_class.o
+charger_class-y := drivers/power/supply/charger_class.o
+
+obj-m += pd_dbg_info.o
+pd_dbg_info-y := drivers/misc/mediatek/typec/tcpc/pd_dbg_info.o
+
+obj-m += tcpc_class.o
+tcpc_class-y := \
+    drivers/misc/mediatek/typec/tcpc/rt-regmap.o \
+    drivers/misc/mediatek/typec/tcpc/tcpci.o \
+    drivers/misc/mediatek/typec/tcpc/tcpci_alert.o \
+    drivers/misc/mediatek/typec/tcpc/tcpci_core.o \
+    drivers/misc/mediatek/typec/tcpc/tcpci_timer.o \
+    drivers/misc/mediatek/typec/tcpc/tcpci_typec.o \
+    drivers/misc/mediatek/typec/tcpc/tcpm.o \
+    drivers/misc/mediatek/typec/tcpc/pd_core.o \
+    drivers/misc/mediatek/typec/tcpc/pd_dpm_alt_mode_dp.o \
+    drivers/misc/mediatek/typec/tcpc/pd_dpm_core.o \
+    drivers/misc/mediatek/typec/tcpc/pd_dpm_pdo_select.o \
+    drivers/misc/mediatek/typec/tcpc/pd_dpm_reaction.o \
+    drivers/misc/mediatek/typec/tcpc/pd_policy_engine.o \
+    drivers/misc/mediatek/typec/tcpc/pd_policy_engine_com.o \
+    drivers/misc/mediatek/typec/tcpc/pd_policy_engine_dbg.o \
+    drivers/misc/mediatek/typec/tcpc/pd_policy_engine_dfp.o \
+    drivers/misc/mediatek/typec/tcpc/pd_policy_engine_dr.o \
+    drivers/misc/mediatek/typec/tcpc/pd_policy_engine_drs.o \
+    drivers/misc/mediatek/typec/tcpc/pd_policy_engine_prs.o \
+    drivers/misc/mediatek/typec/tcpc/pd_policy_engine_snk.o \
+    drivers/misc/mediatek/typec/tcpc/pd_policy_engine_src.o \
+    drivers/misc/mediatek/typec/tcpc/pd_policy_engine_ufp.o \
+    drivers/misc/mediatek/typec/tcpc/pd_policy_engine_vcs.o \
+    drivers/misc/mediatek/typec/tcpc/pd_process_evt.o \
+    drivers/misc/mediatek/typec/tcpc/pd_process_evt_com.o \
+    drivers/misc/mediatek/typec/tcpc/pd_process_evt_dbg.o \
+    drivers/misc/mediatek/typec/tcpc/pd_process_evt_drs.o \
+    drivers/misc/mediatek/typec/tcpc/pd_process_evt_prs.o \
+    drivers/misc/mediatek/typec/tcpc/pd_process_evt_snk.o \
+    drivers/misc/mediatek/typec/tcpc/pd_process_evt_src.o \
+    drivers/misc/mediatek/typec/tcpc/pd_process_evt_tcp.o \
+    drivers/misc/mediatek/typec/tcpc/pd_process_evt_vcs.o \
+    drivers/misc/mediatek/typec/tcpc/pd_process_evt_vdm.o \
+    drivers/misc/mediatek/typec/tcpc/tcpci_event.o \
+    drivers/misc/mediatek/typec/tcpc/pd_dpm_mmi_adapter.o
+
+obj-m += tcpc_rt1711h.o
+tcpc_rt1711h-y := drivers/misc/mediatek/typec/tcpc/tcpc_rt1711h.o
+
+obj-m += drivers/misc/mediatek/typec/tcpc/tcpci_late_sync.o
+
+obj-m += sc8950.o
+sc8950-y := drivers/power/supply/sc8950.o
+CFLAGS_drivers/power/supply/sc8950.o := -I$(DM)/drivers/power/supply
+
+obj-m += extcon-mtk-usb.o
+extcon-mtk-usb-y := drivers/misc/mediatek/extcon/extcon-mtk-usb.o
+CFLAGS_drivers/misc/mediatek/extcon/extcon-mtk-usb.o := \
+    -DCONFIG_TCPC_CLASS=1 \
+    -I$(DM)/drivers/misc/mediatek/extcon \
+    -I$(DM)/drivers/misc/mediatek/typec/tcpc/inc
+
+obj-m += musb_hdrc.o
+musb_hdrc-y := drivers/misc/mediatek/usb/usb20/musb_core.o \
+               drivers/misc/mediatek/usb/usb20/musb_virthub.o \
+               drivers/misc/mediatek/usb/usb20/musb_host.o \
+               drivers/misc/mediatek/usb/usb20/musb_gadget_ep0.o \
+               drivers/misc/mediatek/usb/usb20/musb_gadget.o \
+               drivers/misc/mediatek/usb/usb20/musb_trace.o \
+               drivers/misc/mediatek/usb/usb20/musbhsdma.o \
+               drivers/misc/mediatek/usb/usb20/usb20_host.o \
+               drivers/misc/mediatek/usb/usb20/musb_dr.o \
+               drivers/misc/mediatek/usb/usb20/musb_debugfs.o \
+               drivers/misc/mediatek/usb/usb20/mtk_qmu.o \
+               drivers/misc/mediatek/usb/usb20/musb_qmu.o
+
+obj-m += musb_main.o
+musb_main-y := drivers/misc/mediatek/usb/usb20/musb_main/musb.o
+
+# ---------------------------------------------------------------------------
+# Layer 5: Display Engine (ICC, MMDVFS, MMQoS, Heap, SMI, IOMMU, CMDQ, DRM, Panels)
+# ---------------------------------------------------------------------------
+STOCK_MM_CFLAGS := -I$(DM)/drivers/interconnect/mediatek \
+                   -I$(DM)/drivers/misc/mediatek/mtk-interconnect \
+                   -I$(DM)/drivers/misc/mediatek/mm_monitor \
+                   -I$(DM)/drivers/misc/mediatek/mmdvfs \
+                   -I$(DM)/drivers/misc/mediatek/qos \
+                   -I$(DM)/drivers/misc/mediatek/include \
+                   -I$(DM)/drivers/misc/mediatek/include/mt-plat \
+                   -I$(DM)/include/soc/mediatek \
+                   -I$(DM)/drivers/soc/mediatek \
+                   -I$(DM)/drivers/memory/mediatek \
+                   -I$(KS)/drivers/interconnect \
+                   -I$(KS)/drivers/interconnect/mediatek \
+                   -DCONFIG_MTK_MMDVFS=1 \
+                   -DCONFIG_MTK_MM_MONITOR=1 \
+                   -DCONFIG_INTERCONNECT_MTK=1 \
+                   -DCONFIG_INTERCONNECT_MTK_MMQOS_COMMON=1
+
+obj-m += mtk-icc-core.o
+mtk-icc-core-y := drivers/misc/mediatek/mtk-interconnect/core.o
+CFLAGS_drivers/misc/mediatek/mtk-interconnect/core.o := -DCONFIG_INTERCONNECT_MTK_EXTENSION=1 -iquote $(DM)/drivers/misc/mediatek/mtk-interconnect
+
+obj-m += mtk-mmdvfs.o
+mtk-mmdvfs-y := drivers/soc/mediatek/mtk-mmdvfs.o
+CFLAGS_drivers/soc/mediatek/mtk-mmdvfs.o := $(STOCK_MM_CFLAGS)
+
+obj-m += mmqos-common.o
+mmqos-common-y := drivers/interconnect/mediatek/mmqos-mtk.o \
+                  drivers/interconnect/mediatek/mmqos-hrt.o \
+                  drivers/interconnect/mediatek/mmqos-test.o
+CFLAGS_drivers/interconnect/mediatek/mmqos-mtk.o := $(STOCK_MM_CFLAGS)
+CFLAGS_drivers/interconnect/mediatek/mmqos-hrt.o := $(STOCK_MM_CFLAGS)
+CFLAGS_drivers/interconnect/mediatek/mmqos-test.o := $(STOCK_MM_CFLAGS)
+
+obj-m += mmqos-mt6789.o
+mmqos-mt6789-y := drivers/interconnect/mediatek/mmqos-mt6789.o
+CFLAGS_drivers/interconnect/mediatek/mmqos-mt6789.o := $(STOCK_MM_CFLAGS)
+
+ccflags-y += -I$(DM)/drivers/dma-buf/heaps \
+             -I$(DM)/drivers/iommu \
+             -I$(DM)/drivers/iommu/arm/arm-smmu-v3 \
+             -I$(DM)/drivers/misc/mediatek/iommu \
+             -I$(DM)/drivers/misc/mediatek/smi \
+             -I$(DM)/drivers/misc/mediatek/mminfra \
+             -I$(DM)/drivers/misc/mediatek/mmp \
+             -I$(DM)/drivers/misc/mediatek/cmdq/mailbox \
+             -I$(DM)/drivers/misc/mediatek/vcp/include \
+             -I$(DM)/drivers/misc/mediatek/vcp/rv_v2 \
+             -I$(DM)/drivers/misc/mediatek/geniezone
+
+obj-m += system_heap.o
+system_heap-y := drivers/dma-buf/heaps/mtk-deferred-free-helper.o \
+                 drivers/dma-buf/heaps/mtk_cache_pool.o \
+                 drivers/dma-buf/heaps/mtk_dmabuf_monitor.o \
+                 drivers/dma-buf/heaps/mtk_page_pool.o \
+                 drivers/dma-buf/heaps/mtk_system_heap.o
+
+obj-m += mtk-smi.o
+mtk-smi-y := drivers/memory/mtk-smi.o
+
+obj-m += mtk_iommu.o
+mtk_iommu-y := drivers/iommu/mtk_iommu.o
+
+obj-m += mtk-cmdq-drv-ext.o
+mtk-cmdq-drv-ext-y := drivers/misc/mediatek/cmdq/mailbox/mtk-cmdq-mailbox-ext.o \
+                      drivers/misc/mediatek/cmdq/mailbox/mtk-cmdq-helper-ext.o \
+                      drivers/misc/mediatek/cmdq/mailbox/cmdq-util.o
+
+obj-m += cmdq-platform-mt6789.o
+cmdq-platform-mt6789-y := drivers/misc/mediatek/cmdq/mailbox/cmdq-platform-mt6789.o
+
+ccflags-y += -I$(DM)/drivers/gpu/drm/mediatek/mediatek_v2 \
+             -I$(DM)/drivers/gpu/drm/mediatek/mml \
+             -I$(DM)/drivers/gpu/drm/mediatek/dpc \
+             -I$(DM)/drivers/misc/mediatek/dramc/mt6789 \
+             -I$(DM)/drivers/misc/mediatek/spi_slave_drv \
+             -I$(DM)/drivers/misc/mediatek/cmdq/bridge \
+             -I$(DM)/drivers/misc/mediatek/cmdq \
+             -I$(DM)/drivers/misc/mediatek/clkbuf/src \
+             -I$(DM)/drivers/misc/mediatek/base/power/include \
+             -I$(DM)/drivers/misc/mediatek/mmdvfs \
+             -I$(DM)/drivers/misc/mediatek/pmic \
+             -I$(DM)/drivers/devfreq \
+             -I$(KS)/drivers/gpu/drm \
+             -I$(KS)/drivers/gpu/drm/display \
+             -I$(KS)/drivers/gpu/drm/mediatek \
+             -I$(DM)/drivers/misc/mediatek/mtk-interconnect \
+             -I$(DM)/drivers/interconnect/mediatek \
+             -I$(DM)/sound/soc/mediatek/common \
+             -I$(DM)/drivers/misc/mediatek/slbc \
+             -I$(DM)/drivers/misc/mediatek/scp/include \
+             -I$(DM)/drivers/misc/mediatek/tinysys_scmi \
+             -I$(DM)/drivers/misc/mediatek/extcon \
+             -DCONFIG_LEDS_MTK=1 \
+             -DCONFIG_LEDS_MTK_MODULE=1 \
+             -DDRM_PARTIAL_UPDATE=1 \
+             -DDRM_RETRIGGER_ENABLE=1 \
+             -DDISP_MDP_COLOR_ON=1 \
+             -DDISP_STASH_ENABLE=1 \
+             -Wno-dangling-else -Wno-unused-label -Wno-uninitialized \
+             -Wno-shift-op-parentheses -Wno-format -Wno-missing-braces \
+             -Wno-macro-redefined -Wno-frame-larger-than -Wno-switch \
+             -Wno-misleading-indentation -Wno-int-conversion -Wno-visibility \
+             -Wno-c23-extensions -Wno-implicit-function-declaration \
+             -Wno-compare-distinct-pointer-types -Wno-logical-op-parentheses
+
+obj-m += mtk_disp_notify.o
+mtk_disp_notify-y := drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_notify.o
+
+obj-m += mtk_sync.o
+mtk_sync-y := drivers/gpu/drm/mediatek/mediatek_v2/mtk_sync.o
+
+obj-m += mtk_panel_ext.o
+mtk_panel_ext-y := drivers/gpu/drm/mediatek/mediatek_v2/mtk_panel_ext.o
+
+obj-m += leds-mtk.o
+leds-mtk-y := drivers/leds/leds-mtk.o
+
+obj-m += leds-mtk-disp.o
+leds-mtk-disp-y := drivers/leds/leds-mtk-disp.o
+
+obj-m += mediatek-drm.o
+mediatek-drm-y := \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_drv.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_tdshp.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_color.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_ccorr.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_c3d.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_gamma.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_aal.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dither.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_chist.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_ovl.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_rdma.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_mdp_rdma.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_rsz.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_mdp_rsz.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_wdma.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_ddp.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_ddp_addon.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_ddp_comp.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_fb.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_gem.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_mipi_tx.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_writeback.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_fence.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_session.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_dump.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_debug.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_layering_rule.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_layering_rule_base.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_rect.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_mmp.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_trace.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_helper.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_lowpower.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_postmask.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_assert.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_fbconsole.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_recovery.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_pmqos.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dsc.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_cm.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_spr.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_postalign.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_oddmr/mtk_disp_oddmr_parse_data.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_oddmr/mtk_disp_oddmr.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_arr.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_merge.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_dmdp_aal.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_fbconfig_kdebug.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_y2r0.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dlo_async.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dli_async.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_inlinerotate.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_mmlsys_bypass_mode.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_lease.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/platform/mtk_drm_6835.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/platform/mtk_drm_6789.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_pq_helper.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_vidle.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_r2y0.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_ovl_exdma.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_ovl_blender.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_ovl_outproc.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_vdisp_ao.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp_intf.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp_hal.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_dp_debug.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_bdg.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_bwm.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dbi_count.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_relay.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_dvo.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi_lpc.o \
+    drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dbgtp.o
+
+PANEL_S666LN_CFLAGS := -I$(DM)/drivers/gpu/drm/panel \
+                       -I$(DM)/drivers/gpu/drm/mediatek/mediatek_v2 \
+                       -I$(KS)/drivers/gpu/drm/mediatek
+
+obj-m += tran_drm_panel_i2c.o
+tran_drm_panel_i2c-y := drivers/gpu/drm/panel/tran_drm_panel_i2c.o
+CFLAGS_drivers/gpu/drm/panel/tran_drm_panel_i2c.o := $(PANEL_S666LN_CFLAGS)
+
+obj-m += ft8057s_hdp_dsi_vdo_dpt_ctc_120hz_s666ln.o
+ft8057s_hdp_dsi_vdo_dpt_ctc_120hz_s666ln-y := drivers/gpu/drm/panel/panel-ft8057s-hdp-dsi-vdo-dpt-s666ln.o
+CFLAGS_drivers/gpu/drm/panel/panel-ft8057s-hdp-dsi-vdo-dpt-s666ln.o := $(PANEL_S666LN_CFLAGS)
+
+obj-m += td4160_hdp_dsi_vdo_lce_hkc_120hz_s666ln.o
+td4160_hdp_dsi_vdo_lce_hkc_120hz_s666ln-y := drivers/gpu/drm/panel/panel-td4160-hdp-dsi-vdo-lce-s666ln.o
+CFLAGS_drivers/gpu/drm/panel/panel-td4160-hdp-dsi-vdo-lce-s666ln.o := $(PANEL_S666LN_CFLAGS)
+
+# ---------------------------------------------------------------------------
+# Layer 6: Touchpanel (SPI0 TDDI: tran_touch + FT8057S)
+# ---------------------------------------------------------------------------
+obj-m += drivers/input/touchscreen/tran_touch/
+obj-m += drivers/input/touchscreen/focaltech_noflash_common/
