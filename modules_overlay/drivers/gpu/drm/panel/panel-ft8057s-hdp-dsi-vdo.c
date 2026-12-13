@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0
-/*
- * FocalTech FT8057S DPT/CTC HD+ 720x1612 120Hz DSI VDO panel driver (itel RS4 S666LN)
- * Hardware timings, bias voltages (+6.0V/-6.0V), GPIOs, backlight encoding,
- * and DSI init sequences verified from stock itel RS4 (S666LN) panel binary.
- */
 
 #include <drm/drm_device.h>
 #include <drm/drm_mipi_dsi.h>
@@ -420,11 +415,11 @@ static int lcm_prepare(struct drm_panel *panel)
 
 	lcm_panel_init(ctx);
 
+	ctx->prepared = true;
 	ret = ctx->error;
 	if (ret < 0)
 		lcm_unprepare(panel);
 
-	ctx->prepared = true;
 	return ret;
 }
 
@@ -697,11 +692,11 @@ static struct mipi_dsi_driver lcm_driver = {
 	.probe = lcm_probe,
 	.remove = lcm_remove,
 	.driver = {
-		.name = "ft8057s_hdp_dsi_vdo_dpt_ctc_120hz_s666ln",
+		.name = "panel-ft8057s-hdp-dsi-vdo",
 		.of_match_table = lcm_of_match,
 	},
 };
 module_mipi_dsi_driver(lcm_driver);
 
-MODULE_DESCRIPTION("FocalTech FT8057S DPT/CTC HD+ 720x1612 120Hz DSI VDO panel driver (itel RS4 S666LN)");
+MODULE_DESCRIPTION("FocalTech FT8057S HD+ 120Hz DSI VDO panel driver");
 MODULE_LICENSE("GPL");

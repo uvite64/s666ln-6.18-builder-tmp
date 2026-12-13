@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: GPL-2.0
-# Minimal out-of-tree recovery modules Kbuild for itel RS4 (S666LN, MT6789)
-# Target milestone: Android 17 / Linux 6.18 booting into OrangeFox Recovery
 
 DM ?= $(src)
 KS ?= $(srctree)
@@ -36,11 +34,8 @@ ccflags-y += -idirafter $(KS)/drivers/pinctrl \
 subdir-ccflags-y := $(ccflags-y)
 NOSTDINC_FLAGS += -I$(DM)/include -I$(KS)/drivers/pinctrl
 
-# ---------------------------------------------------------------------------
-# Layer 1: SoC Bringup (Stubs, NVMEM, Watchdog, Pinctrl, Clocks, SCPSYS, Buses)
-# ---------------------------------------------------------------------------
 obj-m += mtk-dbg-stubs.o
-mtk-dbg-stubs-y := s666ln_mtk_dbg_stubs.o
+mtk-dbg-stubs-y := mt6789_dbg_stubs.o
 
 obj-m += mtk-devinfo.o
 mtk-devinfo-y := drivers/nvmem/mtk-devinfo.o
@@ -98,9 +93,6 @@ i2c-mt65xx-y := drivers/i2c/busses/i2c-mt65xx.o
 obj-m += spi-mt65xx.o
 spi-mt65xx-y := drivers/spi/spi-mt65xx.o
 
-# ---------------------------------------------------------------------------
-# Layer 2: PMIC (MT6366/MT6358), Regulators, Keys, RTC, DVFSRC
-# ---------------------------------------------------------------------------
 obj-m += mtk-pmic-wrap.o
 mtk-pmic-wrap-y := drivers/soc/mediatek/mtk-pmic-wrap.o
 
@@ -127,9 +119,6 @@ mtk-dvfsrc-y := drivers/soc/mediatek/mtk-dvfsrc.o
 obj-m += mtk-dvfsrc-regulator.o
 mtk-dvfsrc-regulator-y := drivers/regulator/mtk-dvfsrc-regulator.o
 
-# ---------------------------------------------------------------------------
-# Layer 3: Storage (UFS 2.2 + eMMC/microSD) & Trustonic TEE (/data FBE)
-# ---------------------------------------------------------------------------
 obj-m += phy-mtk-ufs.o
 phy-mtk-ufs-y := drivers/phy/mediatek/phy-mtk-ufs.o
 
@@ -178,9 +167,6 @@ mcDrvModule-y := \
     drivers/tee/gud/510/MobiCoreDriver/xen_common.o \
     drivers/tee/gud/510/MobiCoreDriver/xen_fe.o
 
-# ---------------------------------------------------------------------------
-# Layer 4: USB / Type-C / Charger / Extcon / MUSB (ADB & Fastbootd)
-# ---------------------------------------------------------------------------
 obj-m += phy-mtk-tphy.o
 phy-mtk-tphy-y := drivers/phy/mediatek/phy-mtk-tphy.o
 
@@ -270,9 +256,6 @@ musb_hdrc-y := drivers/misc/mediatek/usb/usb20/musb_core.o \
 obj-m += musb_main.o
 musb_main-y := drivers/misc/mediatek/usb/usb20/musb_main/musb.o
 
-# ---------------------------------------------------------------------------
-# Layer 5: Display Engine (ICC, MMDVFS, MMQoS, Heap, SMI, IOMMU, CMDQ, DRM, Panels)
-# ---------------------------------------------------------------------------
 STOCK_MM_CFLAGS := -I$(DM)/drivers/interconnect/mediatek \
                    -I$(DM)/drivers/misc/mediatek/mtk-interconnect \
                    -I$(DM)/drivers/misc/mediatek/mm_monitor \
@@ -286,7 +269,6 @@ STOCK_MM_CFLAGS := -I$(DM)/drivers/interconnect/mediatek \
                    -I$(KS)/drivers/interconnect \
                    -I$(KS)/drivers/interconnect/mediatek \
                    -DCONFIG_MTK_MMDVFS=1 \
-                   -DCONFIG_MTK_MM_MONITOR=1 \
                    -DCONFIG_INTERCONNECT_MTK=1 \
                    -DCONFIG_INTERCONNECT_MTK_MMQOS_COMMON=1
 
@@ -473,25 +455,22 @@ mediatek-drm-y := \
     drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi_lpc.o \
     drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_dbgtp.o
 
-PANEL_S666LN_CFLAGS := -I$(DM)/drivers/gpu/drm/panel \
+PANEL_MT6789_CFLAGS := -I$(DM)/drivers/gpu/drm/panel \
                        -I$(DM)/drivers/gpu/drm/mediatek/mediatek_v2 \
                        -I$(KS)/drivers/gpu/drm/mediatek
 
 obj-m += tran_drm_panel_i2c.o
 tran_drm_panel_i2c-y := drivers/gpu/drm/panel/tran_drm_panel_i2c.o
-CFLAGS_drivers/gpu/drm/panel/tran_drm_panel_i2c.o := $(PANEL_S666LN_CFLAGS)
+CFLAGS_drivers/gpu/drm/panel/tran_drm_panel_i2c.o := $(PANEL_MT6789_CFLAGS)
 
-obj-m += ft8057s_hdp_dsi_vdo_dpt_ctc_120hz_s666ln.o
-ft8057s_hdp_dsi_vdo_dpt_ctc_120hz_s666ln-y := drivers/gpu/drm/panel/panel-ft8057s-hdp-dsi-vdo-dpt-s666ln.o
-CFLAGS_drivers/gpu/drm/panel/panel-ft8057s-hdp-dsi-vdo-dpt-s666ln.o := $(PANEL_S666LN_CFLAGS)
+obj-m += panel-ft8057s-hdp-dsi-vdo.o
+panel-ft8057s-hdp-dsi-vdo-y := drivers/gpu/drm/panel/panel-ft8057s-hdp-dsi-vdo.o
+CFLAGS_drivers/gpu/drm/panel/panel-ft8057s-hdp-dsi-vdo.o := $(PANEL_MT6789_CFLAGS)
 
-obj-m += td4160_hdp_dsi_vdo_lce_hkc_120hz_s666ln.o
-td4160_hdp_dsi_vdo_lce_hkc_120hz_s666ln-y := drivers/gpu/drm/panel/panel-td4160-hdp-dsi-vdo-lce-s666ln.o
-CFLAGS_drivers/gpu/drm/panel/panel-td4160-hdp-dsi-vdo-lce-s666ln.o := $(PANEL_S666LN_CFLAGS)
+obj-m += panel-td4160-hdp-dsi-vdo.o
+panel-td4160-hdp-dsi-vdo-y := drivers/gpu/drm/panel/panel-td4160-hdp-dsi-vdo.o
+CFLAGS_drivers/gpu/drm/panel/panel-td4160-hdp-dsi-vdo.o := $(PANEL_MT6789_CFLAGS)
 
-# ---------------------------------------------------------------------------
-# Layer 6: Touchpanel (SPI0 TDDI: tran_touch + FT8057S + TD4160)
-# ---------------------------------------------------------------------------
 obj-m += drivers/input/touchscreen/tran_touch/
 obj-m += drivers/input/touchscreen/focaltech_noflash_common/
 obj-m += drivers/input/touchscreen/omnivision_td4160/

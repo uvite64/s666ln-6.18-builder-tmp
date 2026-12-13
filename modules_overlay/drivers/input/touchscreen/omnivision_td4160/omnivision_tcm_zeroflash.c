@@ -520,11 +520,7 @@ static int zeroflash_get_fw_image(void)
     int retry_cnt = 10;
     struct ovt_tcm_hcd *tcm_hcd = zeroflash_hcd->tcm_hcd;
     char firmware_name[256] = "";
-    int num = (ovt_controller.ts && ovt_controller.ts->supplier) ?
-              ovt_controller.ts->supplier->id : 0;
-
     snprintf(firmware_name, sizeof(firmware_name), "td4160_lce_fw.img");
-    g_tran_tp_provide = num + 1;
 
     if (zeroflash_hcd->fw_entry != NULL) {
         release_firmware(zeroflash_hcd->fw_entry);

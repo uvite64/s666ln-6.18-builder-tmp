@@ -27,6 +27,7 @@
  * DOLLARS.
  */
 
+#include <linux/interrupt.h>
 #include <linux/spi/spi.h>
 #include <linux/of_gpio.h>
 #include "omnivision_tcm_core.h"
@@ -648,7 +649,7 @@ static int ovt_tcm_spi_probe(struct spi_device *spi)
 {
     int retval;
 
-    if (spi->master->flags & SPI_MASTER_HALF_DUPLEX) {
+    if (spi->controller->flags & SPI_CONTROLLER_HALF_DUPLEX) {
         LOGE(&spi->dev,
              "Full duplex not supported by host\n");
         return -EIO;
