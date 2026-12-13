@@ -64,12 +64,6 @@ jobs:
           make -C kernel ARCH=arm64 LLVM=-19 CC="ccache clang-19" O="$PWD/out" \
             -j$(nproc) Image.gz drivers/mmc/host/cqhci.ko \
             mediatek/mt6789.dtb mediatek/mt6789-overlay.dtbo
-          (
-            cd out
-            echo "drivers/mmc/host/cqhci.o" > .cqhci.order
-            scripts/mod/modpost -M -e -n -i Module.symvers -o .cqhci.symvers -T .cqhci.order
-            cat .cqhci.symvers >> Module.symvers
-          )
           grep -q "cqhci_init" out/Module.symvers
           ccache -s
 
