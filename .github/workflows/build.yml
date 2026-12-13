@@ -24,21 +24,21 @@ jobs:
             device-tree-compiler kmod lz4 zstd
 
       - name: Restore ccache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ccache
-          key: s666ln-618-ccache-${{ github.run_id }}
+          key: s666ln-618-ccache-v2-${{ github.run_id }}
           restore-keys: |
+            s666ln-618-ccache-v2-
             s666ln-618-ccache-
 
-      - name: Clone ACK android17-6.18-lts & devmod-6.12 baseline
+      - name: Clone kernel (android17-6.18-mt6789) & devmod-6.12 baseline
         run: |
-          git clone --depth=1 --branch android17-6.18-lts \
-            https://android.googlesource.com/kernel/common kernel &
+          git clone --depth=1 --branch android17-6.18-mt6789 \
+            https://github.com/uvite64/android_kernel_itel_S666LN.git kernel &
           git clone --depth=1 --branch lineage-23.2 \
             https://github.com/mt6789-transsion/android_kernel_devices_modules-6.12.git modules &
           wait
-          cp -a kernel_overlay/. kernel/
           cp -a modules_overlay/. modules/
 
       - name: Configure 6.18 kernel
@@ -49,14 +49,16 @@ jobs:
           cd kernel
           ARCH=arm64 LLVM=-19 scripts/kconfig/merge_config.sh -m -O "$PWD/../out" \
             arch/arm64/configs/gki_defconfig arch/arm64/configs/s666ln_bringup.fragment
+          scripts/config --file "$PWD/../out/.config" --disable DEBUG_INFO --disable DEBUG_INFO_DWARF5 --enable DEBUG_INFO_NONE
           make ARCH=arm64 LLVM=-19 O="$PWD/../out" olddefconfig
 
-      - name: Build Image.gz, in-tree modules, and S666LN DTBs
+      - name: Build Image.gz, cqhci.ko, and S666LN DTBs
         run: |
           export CCACHE_DIR=~/.cache/ccache
           make -C kernel ARCH=arm64 LLVM=-19 CC="ccache clang-19" O="$PWD/out" \
-            -j$(nproc) Image.gz modules \
+            -j$(nproc) Image.gz drivers/mmc/host/cqhci.ko \
             mediatek/mt6789-s666ln.dtb mediatek/mt6789-s666ln-overlay.dtbo
+          cp -f out/vmlinux.symvers out/Module.symvers || true
           ccache -s
 
       - name: Build minimal S666LN recovery modules
@@ -64,13 +66,20 @@ jobs:
         run: |
           export CCACHE_DIR=~/.cache/ccache
           set +e
-          make -C kernel ARCH=arm64 LLVM=-19 CC="ccache clang-19" \
+          make -k -C kernel ARCH=arm64 LLVM=-19 CC="ccache clang-19" \
             O="$PWD/out" M="$PWD/modules" -j$(nproc) modules 2>&1 | tee build_modules.log
           RC=${PIPESTATUS[0]}
           set -e
           echo "MOD_RC=$RC" >> "$GITHUB_ENV"
           echo "=== Module build exit code: $RC ==="
-          grep -E "(error:|WARNING: modpost:)" build_modules.log | head -n 120 || true
+          grep -E "(error:|WARNING: modpost:)" build_modules.log | head -n 150 || true
+
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ccache
+          key: s666ln-618-ccache-v2-${{ github.run_id }}
 
       - name: Package build artifacts
         if: always()
@@ -83,11 +92,11 @@ jobs:
           cp -f out/Module.symvers artifacts/ || true
           cp -f build_modules.log artifacts/ || true
           find modules -name "*.ko" -exec cp -f {} artifacts/modules/ \; || true
-          ls -lh artifacts/ artifacts/modules/ || true
           KVER=$(cat out/include/config/kernel.release 2>/dev/null || echo unknown)
           echo "KERNEL_RELEASE=$KVER" > artifacts/build_info.txt
           echo "MOD_RC=${MOD_RC:-unknown}" >> artifacts/build_info.txt
           find artifacts/modules -name "*.ko" -printf "%f\n" | sort > artifacts/built_ko_list.txt
+          echo "Built $(wc -l < artifacts/built_ko_list.txt) .ko modules"
 
       - name: Upload artifacts
         if: always()

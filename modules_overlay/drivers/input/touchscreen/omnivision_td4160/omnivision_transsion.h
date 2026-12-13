@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: GPL-2.0 */
+#ifndef __LINUX_OMNIVISION_TRANSSION_H__
+#define __LINUX_OMNIVISION_TRANSSION_H__
+
+#include <linux/gpio.h>
+#include "tran_touch_core.h"
+
+extern struct tran_ts_controller ovt_controller;
+
+#endif

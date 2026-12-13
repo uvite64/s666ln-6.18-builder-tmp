@@ -30,6 +30,7 @@ ccflags-y += -idirafter $(KS)/drivers/pinctrl \
              -DCONFIG_DEVICE_MODULES_MTK_SMI=1 \
              -DCONFIG_DEVICE_MODULES_MTK_IOMMU=1 \
              -DCONFIG_MTK_DVFSRC=1 \
+             -Wno-error -Wno-missing-prototypes \
              -Wno-unused-function -Wno-unused-variable -Wno-implicit-fallthrough
 
 subdir-ccflags-y := $(ccflags-y)
@@ -489,7 +490,8 @@ td4160_hdp_dsi_vdo_lce_hkc_120hz_s666ln-y := drivers/gpu/drm/panel/panel-td4160-
 CFLAGS_drivers/gpu/drm/panel/panel-td4160-hdp-dsi-vdo-lce-s666ln.o := $(PANEL_S666LN_CFLAGS)
 
 # ---------------------------------------------------------------------------
-# Layer 6: Touchpanel (SPI0 TDDI: tran_touch + FT8057S)
+# Layer 6: Touchpanel (SPI0 TDDI: tran_touch + FT8057S + TD4160)
 # ---------------------------------------------------------------------------
 obj-m += drivers/input/touchscreen/tran_touch/
 obj-m += drivers/input/touchscreen/focaltech_noflash_common/
+obj-m += drivers/input/touchscreen/omnivision_td4160/
