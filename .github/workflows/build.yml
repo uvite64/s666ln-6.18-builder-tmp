@@ -1,4 +1,4 @@
-name: Build s666ln 6.18 Kernel and Modules
+name: Build s666ln 6.18 Kernel
 
 on:
   push:
@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      - name: Checkout builder overlays
+      - name: Checkout workflow repository
         uses: actions/checkout@v4
 
       - name: Install build dependencies
@@ -33,14 +33,10 @@ jobs:
             s666ln-618-ccache-v2-
             s666ln-618-ccache-
 
-      - name: Clone kernel and device modules
+      - name: Clone kernel
         run: |
           git clone --depth=1 --branch android17-6.18-staging \
-            https://github.com/uvite64/android_common_kernel-6.18-lts.git kernel &
-          git clone --depth=1 --branch lineage-23.2 \
-            https://github.com/mt6789-transsion/android_kernel_devices_modules-6.12.git modules &
-          wait
-          cp -a modules_overlay/. modules/
+            https://github.com/uvite64/android_common_kernel-6.18-lts.git kernel
 
       - name: Configure kernel
         run: |
@@ -52,35 +48,27 @@ jobs:
           cd kernel
           ARCH=arm64 LLVM=-19 scripts/kconfig/merge_config.sh -m -O "$PWD/../out" \
             arch/arm64/configs/gki_defconfig arch/arm64/configs/mt6789_gki.fragment
-          scripts/config --file "$PWD/../out/.config" \
-            --disable DEBUG_INFO --disable DEBUG_INFO_DWARF5 --enable DEBUG_INFO_NONE
           make ARCH=arm64 LLVM=-19 O="$PWD/../out" olddefconfig
 
-      - name: Build Image.gz, cqhci.ko, and DTBs
+      - name: Build Image.gz, DTB, and in-tree modules
         run: |
           export CCACHE_DIR=~/.cache/ccache
           export CCACHE_BASEDIR="$PWD"
           export CCACHE_NOHASHDIR=true
+          TARGETS="Image.gz mediatek/mt6789-itel-s666ln.dtb"
+          if grep -q "^CONFIG_MODULES=y$" out/.config && grep -q "=m$" out/.config; then
+            TARGETS="$TARGETS modules"
+          fi
           make -C kernel ARCH=arm64 LLVM=-19 CC="ccache clang-19" O="$PWD/out" \
-            -j$(nproc) Image.gz drivers/mmc/host/cqhci.ko \
-            mediatek/mt6789.dtb mediatek/mt6789-overlay.dtbo
-          grep -q "cqhci_init" out/Module.symvers
+            -j"$(nproc)" $TARGETS
+          if grep -q "^CONFIG_MODULES=y$" out/.config && grep -q "=m$" out/.config; then
+            rm -rf mod_staging
+            make -C kernel ARCH=arm64 LLVM=-19 O="$PWD/out" \
+              INSTALL_MOD_PATH="$PWD/mod_staging" INSTALL_MOD_STRIP=1 \
+              modules_install
+          fi
+          ls -lh out/arch/arm64/boot/Image.gz out/arch/arm64/boot/dts/mediatek/mt6789-itel-s666ln.dtb
           ccache -s
-
-      - name: Build out-of-tree modules
-        id: build_mods
-        run: |
-          export CCACHE_DIR=~/.cache/ccache
-          export CCACHE_BASEDIR="$PWD"
-          export CCACHE_NOHASHDIR=true
-          set +e
-          make -k -C kernel ARCH=arm64 LLVM=-19 CC="ccache clang-19" \
-            O="$PWD/out" M="$PWD/modules" -j$(nproc) modules 2>&1 | tee build_modules.log
-          RC=${PIPESTATUS[0]}
-          set -e
-          echo "MOD_RC=$RC" >> "$GITHUB_ENV"
-          echo "=== Module build exit code: $RC ==="
-          grep -E "(error:|WARNING: modpost:)" build_modules.log | head -n 150 || true
 
       - name: Save ccache
         if: always()
@@ -92,19 +80,27 @@ jobs:
       - name: Package build artifacts
         if: always()
         run: |
-          mkdir -p artifacts/modules
+          mkdir -p artifacts
           cp -f out/arch/arm64/boot/Image.gz artifacts/ || true
-          cp -f out/arch/arm64/boot/dts/mediatek/mt6789.dtb artifacts/ || true
-          cp -f out/arch/arm64/boot/dts/mediatek/mt6789-overlay.dtbo artifacts/ || true
-          cp -f out/drivers/mmc/host/cqhci.ko artifacts/modules/ || true
+          cp -f out/arch/arm64/boot/dts/mediatek/mt6789-itel-s666ln.dtb artifacts/ || true
+          cp -f out/System.map artifacts/ || true
           cp -f out/Module.symvers artifacts/ || true
-          cp -f build_modules.log artifacts/ || true
-          find modules -name "*.ko" -exec cp -f {} artifacts/modules/ \; || true
+          cp -f out/.config artifacts/ || true
+          if [ -d mod_staging/lib/modules ]; then
+            mkdir -p artifacts/modules
+            find mod_staging/lib/modules -name "*.ko*" -exec cp -f {} artifacts/modules/ \;
+            find artifacts/modules -name "*.ko*" -printf "%f\n" | sort > artifacts/built_ko_list.txt
+          fi
           KVER=$(cat out/include/config/kernel.release 2>/dev/null || echo unknown)
-          echo "KERNEL_RELEASE=$KVER" > artifacts/build_info.txt
-          echo "MOD_RC=${MOD_RC:-unknown}" >> artifacts/build_info.txt
-          find artifacts/modules -name "*.ko" -printf "%f\n" | sort > artifacts/built_ko_list.txt
-          echo "Built $(wc -l < artifacts/built_ko_list.txt) .ko modules"
+          KSHA=$(git -C kernel rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
+          MOD_COUNT=$(wc -l < artifacts/built_ko_list.txt 2>/dev/null || echo 0)
+          {
+            echo "KERNEL_RELEASE=$KVER"
+            echo "KERNEL_COMMIT=$KSHA"
+            echo "KERNEL_BRANCH=android17-6.18-staging"
+            echo "DTB=mt6789-itel-s666ln.dtb"
+            echo "MODULES_COUNT=$MOD_COUNT"
+          } > artifacts/build_info.txt
 
       - name: Upload artifacts
         if: always()
@@ -112,10 +108,5 @@ jobs:
         with:
           name: mt6789-618-build
           path: artifacts/
+          include-hidden-files: true
           retention-days: 7
-
-      - name: Fail job if module build failed
-        if: env.MOD_RC != '0'
-        run: |
-          echo "Out-of-tree modules failed with exit code ${MOD_RC}. Check build_modules.log artifact."
-          exit 1
