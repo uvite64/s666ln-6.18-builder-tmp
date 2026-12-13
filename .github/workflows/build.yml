@@ -36,7 +36,7 @@ jobs:
       - name: Clone kernel
         run: |
           git clone --depth=1 --branch android17-6.18-staging \
-            https://github.com/uvite64/android_common_kernel-6.18-lts.git kernel
+            https://github.com/uvite64/android_kernel_itel_s666ln.git kernel
 
       - name: Configure kernel
         run: |
